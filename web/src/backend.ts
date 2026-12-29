@@ -1,6 +1,14 @@
 import {createClient} from "@supabase/supabase-js";
 import {professionalSchema,normalize,type Professional} from "./professionals";
-export const supabase=createClient("https://vexzlynpluwgllhukekk.supabase.co","sb_publishable_YemUZ-Ct6rJWhxZjjIGX9A_9SZ7NXVb");
+const SUPABASE_URL="https://vexzlynpluwgllhukekk.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY="sb_publishable_YemUZ-Ct6rJWhxZjjIGX9A_9SZ7NXVb";
+export const supabase=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY);
+export async function googleProviderEnabled(){
+ const result=await fetch(SUPABASE_URL+"/auth/v1/settings",{headers:{apikey:SUPABASE_PUBLISHABLE_KEY},cache:"no-store"});
+ if(!result.ok)throw new Error("Não foi possível verificar o acesso pelo Google. Tente novamente ou use o e-mail.");
+ const settings=await result.json() as {external?:{google?:boolean}};
+ return settings.external?.google===true;
+}
 type Row={id:string;payload:unknown;revision:number};
 const record=(r:Row):Professional=>({...professionalSchema.parse(r.payload),id:r.id,revision:r.revision});
 type RequestBody={action:string;id?:string;revision?:number;profile?:unknown;items?:unknown[]};
