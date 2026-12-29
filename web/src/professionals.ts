@@ -1,0 +1,31 @@
+import { z } from "zod";
+export const roles = ["Garçom","Maître","Copeiro"] as const;
+export const classes = ["A","B","C","D","?"] as const;
+export const workProfiles = ["CLT","Somente eventos","Outra atividade","?"] as const;
+export const statuses = ["Ativo","Inativo","Indisponível","?"] as const;
+export const days = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"] as const;
+export const periods = ["Manhã","Tarde","Noite"] as const;
+export const eventStatuses = ["Pendente","Confirmado","Não disponível","Realizado"] as const;
+export type Role = typeof roles[number];
+export const allowedExtras=(main:Role):Role[] => main==="Maître"?["Garçom"]:roles.filter(r=>r!==main);
+export const normalize=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim().replace(/\s+/g," ");
+const rating=z.enum(["?","1","2","3","4","5"]);
+export const professionalSchema=z.object({
+  name:z.string().trim().min(2).max(160),
+  primary:z.enum(roles),
+  class:z.enum(classes),
+  extra:z.array(z.enum(roles)).max(2),
+  home:z.boolean(), fav:z.boolean(),
+  work:z.enum(workProfiles), status:z.enum(statuses),
+  phone:z.string().trim().max(40),
+  availability:z.array(z.string().refine(v=>days.some(d=>periods.some(p=>v===d+"|"+p)))).max(21),
+  notes:z.string().max(5000),
+  ratings:z.tuple([rating,rating,rating,rating]),
+  history:z.array(z.object({id:z.string().min(1).max(100),name:z.string().trim().min(1).max(200),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),role:z.enum(roles),status:z.enum(eventStatuses)})).max(1000),
+}).superRefine((p,ctx)=>{
+  if(p.extra.some(r=>!allowedExtras(p.primary).includes(r))||new Set(p.extra).size!==p.extra.length) ctx.addIssue({code:"custom",path:["extra"],message:"Funções complementares inválidas."});
+});
+export type Profile=z.infer<typeof professionalSchema>;
+export type Professional=Profile & {id:string;revision:number};
+export const emptyProfile=():Profile=>({name:"",primary:"Garçom",class:"?",extra:[],home:false,fav:false,work:"?",status:"?",phone:"",availability:[],notes:"",ratings:["?","?","?","?"],history:[]});
+export const qualified=(r:Profile,role:string)=>r.primary===role||r.extra.some(e=>e===role);

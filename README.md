@@ -1,30 +1,24 @@
-# Rullus — Gestão de Equipe
+# Gestão de Equipes — Rullus
+
+Sistema de cadastro de prestadores de eventos com filtros, prioridade, disponibilidade semanal, ficha individual, avaliações, histórico, favoritos e exportação/importação de backup.
 
 ## Acessar o sistema
 
-**[Abrir Gestão de Equipe — sistema online](https://rullus-gestao-prestadores.loganlucky0629.chatgpt.site)**
+[**Abrir Gestão de Equipes no GitHub Pages**](https://loganlucky0601.github.io/Gestao_Equipe/)
 
-A aplicação online está hospedada separadamente, com banco de dados persistente e acesso privado mediante autenticação. Este repositório contém o código-fonte, não os registros de profissionais. GitHub Pages sozinho não executa o servidor nem o banco de dados.
+Frontend React/TypeScript compilado na pasta `docs/`. Banco PostgreSQL e login via Supabase; cada conta acessa apenas seus próprios cadastros. O repositório público não contém registros de profissionais, nem chaves administrativas.
 
-Sistema de cadastro de prestadores para eventos, com filtros por função, classe, disponibilidade habitual, vínculo de trabalho e favoritos. Contém ficha individual, avaliação, histórico de eventos e exportação de backup.
+A versão anterior permanece disponível no ambiente privado: [sistema anterior](https://rullus-gestao-prestadores.loganlucky0629.chatgpt.site). Para migrar os dados, exporte o backup JSON pela versão anterior e selecione **Importar** na nova.
 
-## Arquitetura
-
-- React / TypeScript, Next.js compatível com Vinext
-- Cloudflare Worker e D1: persistência de dados por usuário
-- Autenticação de Sites: a aplicação recebe a identidade validada pela plataforma e não aceita gravações anônimas.
-- As migrações SQL estão em `drizzle/`.
-
-## Privacidade
-
-Este repositório é público e contém somente código-fonte. O arquivo de dados iniciais está propositalmente vazio; dados reais e credenciais não devem ser commitados. O ambiente de nuvem é privado e separado do GitHub.
-
-## Desenvolvimento
-
-Node.js 22+, instalação com npm. Configure um projeto Sites com a binding D1 `DB` e autenticação da plataforma; a publicação requer essa infraestrutura. Não publique a API sem autenticação equivalente.
+## Desenvolver
 
 ```sh
-npm install
-npm run db:generate
+cd web
+npm ci
+npm run dev
 npm run build
 ```
+
+O build atualiza a pasta `docs/`. Configure Pages na branch `main` e pasta `/docs`. Para autenticação com confirmação de e-mail, configure Site URL e Redirect URLs do Supabase com o endereço do GitHub Pages. A migração PostgreSQL está em `supabase/migrations/`. A versão anterior baseada em Worker foi preservada nas demais pastas.
+
+A chave de publicação do Supabase está no código do frontend por design; não é a chave de serviço. O isolamento dos dados é aplicado no banco pelas políticas RLS.
