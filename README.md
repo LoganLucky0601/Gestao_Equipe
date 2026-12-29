@@ -1,5 +1,11 @@
 # Rullus — Gestão de Equipe
 
+## Acessar o sistema
+
+**[Abrir Gestão de Equipe — sistema online](https://rullus-gestao-prestadores.loganlucky0629.chatgpt.site)**
+
+A aplicação online está hospedada separadamente, com banco de dados persistente e acesso privado mediante autenticação. Este repositório contém o código-fonte, não os registros de profissionais. GitHub Pages sozinho não executa o servidor nem o banco de dados.
+
 Sistema de cadastro de prestadores para eventos, com filtros por função, classe, disponibilidade habitual, vínculo de trabalho e favoritos. Contém ficha individual, avaliação, histórico de eventos e exportação de backup.
 
 ## Arquitetura
