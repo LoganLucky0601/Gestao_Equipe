@@ -33,3 +33,15 @@ assert.equal(eventWeekday('2027-01-08'),'Sexta-feira');
 assert.equal(eventWeekday('2027-01-09'),'Sábado');
 assert.equal(examples[0].id,'third');
 console.log('OK: filtros de cliente e data, ordem cronológica, dias da semana e lista original preservada.');
+
+// The period includes both dates and can be combined with the client's name.
+const outside={...event,id:'outside',date:'2027-01-10',client:'João Lima'};
+const periodExamples=[outside,...examples];
+assert.deepEqual(filterEvents(periodExamples,'','','2027-01-08','2027-01-09').map(e=>e.id),['first','second','third']);
+assert.deepEqual(filterEvents(periodExamples,'JOAO','','2027-01-08','2027-01-09').map(e=>e.id),['first','third']);
+assert.deepEqual(filterEvents(periodExamples,'','','2027-01-08','2027-01-08').map(e=>e.id),['first','second']);
+assert.deepEqual(filterEvents(periodExamples,'','','2027-01-09','').map(e=>e.id),['third','outside']);
+assert.deepEqual(filterEvents(periodExamples,'','','','2027-01-08').map(e=>e.id),['first','second']);
+assert.deepEqual(filterEvents(periodExamples,'','','2027-01-09','2027-01-08'),[]);
+assert.deepEqual(filterEvents(periodExamples,'','','2026-12-31','2027-01-07'),[]);
+console.log('OK: períodos inclusivos, combinação com cliente, limites opcionais e intervalo inválido.');

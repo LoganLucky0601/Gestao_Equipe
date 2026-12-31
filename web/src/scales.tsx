@@ -22,6 +22,8 @@ export default function Scales({records,visible,onUnsaved}:{records:Professional
  const [events,setEvents]=useState<Scale[]>([]),[event,setEvent]=useState<Scale|null>(null),[dirty,setDirty]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[started,setStarted]=useState(false);
  const [form,setForm]=useState<ScaleDraft|null>(null),[qty,setQty]=useState<number[]>([0,0,0,0,0]),[editing,setEditing]=useState(false),[statusFilter,setStatusFilter]=useState(""),[roleFilter,setRoleFilter]=useState(""),[personSearch,setPersonSearch]=useState(""),[newRole,setNewRole]=useState<ScaleRole>("Garçom"),[expanded,setExpanded]=useState<string|null>(null),[scope,setScope]=useState("all"),[money,setMoney]=useState(false);
  const [clientSearch,setClientSearch]=useState(""),[dateSearch,setDateSearch]=useState("");
+ const [dateMode,setDateMode]=useState<"date"|"period">("date"),[dateFrom,setDateFrom]=useState(""),[dateTo,setDateTo]=useState("");
+ function clearEventFilters(){setClientSearch("");setDateSearch("");setDateFrom("");setDateTo("");setDateMode("date")}
  const busy=useRef(false);
  async function load(){if(busy.current)return;setLoading(true);setError("");try{const list=await listScales();setEvents(list);setEvent(old=>list.find(e=>e.id===old?.id)||list[0]||null);setDirty(false)}catch(e){setError("Não foi possível carregar escalas: "+(e as Error).message)}finally{setLoading(false)}}
  useEffect(()=>{if(visible&&!started){setStarted(true);void load()}},[visible,started]);
@@ -43,11 +45,13 @@ export default function Scales({records,visible,onUnsaved}:{records:Professional
   if(!form.client.trim()||!form.date){setError("Informe cliente e data.");return}
   if(editing&&event){mutate({...event,...form,slots:event.slots});setForm(null);return}
   busy.current=true;setSaving(true);setError("");
-  try{const slots=scaleRoles.flatMap((r,i)=>Array.from({length:qty[i]},()=>newSlot(r)));const saved=await saveScale({...form,slots});setEvents(old=>[saved,...old]);setEvent(saved);setClientSearch("");setDateSearch("");setForm(null);setDirty(false);setMessage("Evento criado e salvo na nuvem.");setStatusFilter("");setRoleFilter("");setExpanded(null)}
+  try{const slots=scaleRoles.flatMap((r,i)=>Array.from({length:qty[i]},()=>newSlot(r)));const saved=await saveScale({...form,slots});setEvents(old=>[saved,...old]);setEvent(saved);clearEventFilters();setForm(null);setDirty(false);setMessage("Evento criado e salvo na nuvem.");setStatusFilter("");setRoleFilter("");setExpanded(null)}
   catch(e){setError("Não foi possível criar: "+(e as Error).message)}finally{setSaving(false);busy.current=false}
  }
  async function removeEvent(){if(!event||dirty||busy.current||!confirm("Excluir a escala de "+event.client+"? Os cadastros de profissionais serão preservados."))return;busy.current=true;setSaving(true);try{await deleteScale(event);const remaining=events.filter(x=>x.id!==event.id);setEvents(remaining);setEvent(remaining[0]||null);setMessage("Escala excluída.");setError("")}catch(e){setError((e as Error).message)}finally{setSaving(false);busy.current=false}}
- const matchingEvents=filterEvents(events,clientSearch,dateSearch);
+ const period=dateMode==="period";
+ const invalidPeriod=period&&!!dateFrom&&!!dateTo&&dateFrom>dateTo;
+ const matchingEvents=filterEvents(events,clientSearch,period?"":dateSearch,period?dateFrom:"",period?dateTo:"");
  const switchLocked=dirty||saving||loading||!!form;
  const all=event?.slots||[],confirmed=all.filter(s=>statusOf(s)==="Confirmado"),pending=all.filter(s=>statusOf(s)==="Pendente"),refused=all.filter(s=>statusOf(s)==="Recusado"),vacant=all.filter(s=>!s.person);
  const shown=all.filter(s=>(!statusFilter||statusOf(s)===statusFilter)&&(!roleFilter||s.role===roleFilter));
@@ -72,17 +76,22 @@ export default function Scales({records,visible,onUnsaved}:{records:Professional
   {loading?<section className="panel"><p>Carregando escalas da nuvem...</p></section>:!event?<section className="panel empty"><CalendarDays size={30}/><h3>Nenhum evento cadastrado</h3><p>Crie o primeiro evento para montar sua escala.</p></section>:<>
    <section className="panel sc-event-picker" aria-label="Consultar eventos">
     <div className="listhead"><h3>Consultar eventos</h3><small role="status">{matchingEvents.length} de {events.length} eventos</small></div>
-    <div className="sc-event-filters">
+    <div className={"sc-event-filters"+(period?" is-period":"")}>
      <Field label="Nome do cliente"><div className="searchbox"><Search size={17}/><input type="search" placeholder="Digite parte do nome" value={clientSearch} onChange={e=>setClientSearch(e.target.value)}/></div></Field>
-     <Field label="Data do evento"><input type="date" value={dateSearch} onChange={e=>setDateSearch(e.target.value)}/></Field>
-     <button type="button" className="secondary" disabled={!clientSearch&&!dateSearch} onClick={()=>{setClientSearch("");setDateSearch("")}}>Limpar filtros</button>
+     <Field label="Buscar por"><select value={dateMode} onChange={e=>{setDateMode(e.target.value as "date"|"period");setDateSearch("");setDateFrom("");setDateTo("")}}><option value="date">Data específica</option><option value="period">Período</option></select></Field>
+     {period?<>
+      <Field label="Data inicial"><input type="date" value={dateFrom} aria-invalid={invalidPeriod} onChange={e=>setDateFrom(e.target.value)}/></Field>
+      <Field label="Data final"><input type="date" value={dateTo} aria-invalid={invalidPeriod} onChange={e=>setDateTo(e.target.value)}/></Field>
+     </>:<Field label="Data do evento"><input type="date" value={dateSearch} onChange={e=>setDateSearch(e.target.value)}/></Field>}
+     <button type="button" className="secondary" disabled={!clientSearch&&!dateSearch&&!dateFrom&&!dateTo&&!period} onClick={clearEventFilters}>Limpar filtros</button>
     </div>
+    {invalidPeriod&&<p className="note sc-warning sc-picker-note" role="alert">A data final deve ser igual ou posterior à data inicial.</p>}
     <div className="sc-event-list"><table className="sc-event-table"><thead><tr><th scope="col">Data</th><th scope="col">Dia da semana</th><th scope="col">Início</th><th scope="col">Término previsto</th><th scope="col">Cliente</th></tr></thead><tbody>
      {matchingEvents.map(item=><tr key={item.id} className={item.id===event.id?"is-selected":""} data-locked={switchLocked} onClick={()=>selectEvent(item.id)}>
       <td>{displayDate(item.date)}</td><td>{eventWeekday(item.date)}</td><td>{item.start||"—"}</td><td>{item.end||"—"}</td>
       <td><button type="button" className="sc-event-link" aria-current={item.id===event.id?"true":undefined} disabled={switchLocked} onClick={e=>{e.stopPropagation();selectEvent(item.id)}}>{item.client}{item.id===event.id&&<Check size={16} aria-label="Selecionado"/>}</button></td>
      </tr>)}
-     {!matchingEvents.length&&<tr><td colSpan={5} className="empty">Nenhum evento encontrado. Ajuste os filtros.</td></tr>}
+     {!matchingEvents.length&&<tr><td colSpan={5} className="empty">{invalidPeriod?"Corrija o período para consultar os eventos.":"Nenhum evento encontrado. Ajuste os filtros."}</td></tr>}
     </tbody></table></div>
     {switchLocked&&<p className="note sc-picker-note">Conclua ou salve as alterações atuais para selecionar outro evento.</p>}
    </section>

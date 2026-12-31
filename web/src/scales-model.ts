@@ -53,9 +53,10 @@ export function hasConflict(event:Scale,slot:Slot,others:Scale[]){
 export const displayDate=(d:string)=>d.split("-").reverse().join("/");
 const weekdays=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
 export const eventWeekday=(d:string)=>weekdays[new Date(d+"T00:00:00Z").getUTCDay()]??"—";
-export function filterEvents(events:Scale[],client:string,date:string){
+export function filterEvents(events:Scale[],client:string,date:string,from="",to=""){
  const search=normalize(client);
- return events.filter(e=>(!search||normalize(e.client).includes(search))&&(!date||e.date===date))
+ if(from&&to&&from>to)return [];
+ return events.filter(e=>(!search||normalize(e.client).includes(search))&&(!date||e.date===date)&&(!from||e.date>=from)&&(!to||e.date<=to))
   .sort((a,b)=>a.date.localeCompare(b.date)||(a.start||"99:99").localeCompare(b.start||"99:99")||a.client.localeCompare(b.client,"pt-BR")||a.id.localeCompare(b.id));
 }
 export function exportData(e:Scale,rows:Slot[],includeMoney:boolean){
