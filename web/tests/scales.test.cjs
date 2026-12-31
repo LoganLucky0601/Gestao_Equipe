@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {calculate,duration,defaultReference,newSlot,hasConflict,exportData,exportHeaders}=require(process.argv[2]);
+const {calculate,duration,defaultReference,newSlot,hasConflict,exportData,exportHeaders,filterEvents,eventWeekday}=require(process.argv[2]);
 const slot={...newSlot('Garçom'),person:'00000000-0000-4000-8000-000000000001',status:'Confirmado',name:'Exemplo',arrival:'09:30',departure:'20:00',base:220,rate:70};
 assert.deepEqual(calculate(slot,{end:'18:00',finish:''}),{departure:'20:00',estimate:false,worked:630,extra:120,extraValue:140,total:360});
 assert.equal(calculate({...slot,departure:'18:00'},{end:'20:00',finish:'20:00'}).total,220);
@@ -19,3 +19,17 @@ assert.equal(hasConflict(event,slot,[{...event,id:'b',slots:[{...slot,arrival:'2
 assert.equal(exportData(event,[slot],true)[0].length,exportHeaders(true).length);
 assert.equal(exportData(event,[slot],false)[0].length,exportHeaders(false).length);
 console.log('OK: jornada, horas extras, valor, horários opcionais, madrugada, conflitos e colunas de exportação.');
+
+const first={...event,id:'first',client:'João da Silva',date:'2027-01-08',start:'10:00'};
+const second={...event,id:'second',client:'Maria',date:'2027-01-08',start:'12:00'};
+const third={...event,id:'third',client:'João Santos',date:'2027-01-09',start:'09:00'};
+const examples=[third,second,first];
+assert.deepEqual(filterEvents(examples,'','').map(e=>e.id),['first','second','third']);
+assert.deepEqual(filterEvents(examples,'JOAO','').map(e=>e.id),['first','third']);
+assert.deepEqual(filterEvents(examples,'','2027-01-08').map(e=>e.id),['first','second']);
+assert.deepEqual(filterEvents(examples,'joão','2027-01-08').map(e=>e.id),['first']);
+assert.deepEqual(filterEvents(examples,'ausente',''),[]);
+assert.equal(eventWeekday('2027-01-08'),'Sexta-feira');
+assert.equal(eventWeekday('2027-01-09'),'Sábado');
+assert.equal(examples[0].id,'third');
+console.log('OK: filtros de cliente e data, ordem cronológica, dias da semana e lista original preservada.');

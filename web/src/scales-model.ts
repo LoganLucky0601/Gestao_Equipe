@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {qualified,type Professional} from "./professionals";
+import {qualified,normalize,type Professional} from "./professionals";
 export const scaleRoles=["Garçom","Maître","Copeiro","Garçom/Maître","Garçom/Copeiro"] as const;
 export type ScaleRole=typeof scaleRoles[number];
 export const scaleStatuses=["Pendente","Confirmado","Recusado"] as const;
@@ -51,6 +51,13 @@ export function hasConflict(event:Scale,slot:Slot,others:Scale[]){
  }));
 }
 export const displayDate=(d:string)=>d.split("-").reverse().join("/");
+const weekdays=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
+export const eventWeekday=(d:string)=>weekdays[new Date(d+"T00:00:00Z").getUTCDay()]??"—";
+export function filterEvents(events:Scale[],client:string,date:string){
+ const search=normalize(client);
+ return events.filter(e=>(!search||normalize(e.client).includes(search))&&(!date||e.date===date))
+  .sort((a,b)=>a.date.localeCompare(b.date)||(a.start||"99:99").localeCompare(b.start||"99:99")||a.client.localeCompare(b.client,"pt-BR")||a.id.localeCompare(b.id));
+}
 export function exportData(e:Scale,rows:Slot[],includeMoney:boolean){
  return rows.map((s,i)=>{const c=calculate(s,e);return [String(i+1),s.name||"—",s.role,statusOf(s),s.arrival||"",c.departure||"",c.estimate?"Previsto":"",fmtDuration(s.reference),fmtDuration(c.worked),fmtDuration(c.extra),...(includeMoney?[s.base===null?"":brl(s.base),s.rate===null?"":brl(s.rate),c.extraValue===null?"":brl(c.extraValue),c.total===null?"":brl(c.total)]:[]),s.notes]});
 }

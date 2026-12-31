@@ -1,7 +1,7 @@
 import {useState,useEffect,useRef,type FormEvent} from "react";
-import {Plus,CalendarDays,Check,Clock,Users,Download,Printer,Trash2,RefreshCw,ChevronDown,Save} from "lucide-react";
+import {Plus,CalendarDays,Check,Clock,Users,Download,Printer,Trash2,RefreshCw,ChevronDown,Save,Search} from "lucide-react";
 import {classes,normalize,type Professional} from "./professionals";
-import {scaleRoles,scaleStatuses,newSlot,defaultReference,eligible,statusOf,calculate,fmtDuration,brl,hasConflict,displayDate,exportData,exportHeaders,type ScaleRole,type Scale,type ScaleDraft,type Slot} from "./scales-model";
+import {scaleRoles,scaleStatuses,newSlot,defaultReference,eligible,statusOf,calculate,fmtDuration,brl,hasConflict,displayDate,eventWeekday,filterEvents,exportData,exportHeaders,type ScaleRole,type Scale,type ScaleDraft,type Slot} from "./scales-model";
 import {listScales,saveScale,deleteScale} from "./scales-backend";
 import "./scales.css";
 
@@ -21,6 +21,7 @@ function PrintScale({event,rows,money}:{event:Scale;rows:Slot[];money:boolean}){
 export default function Scales({records,visible,onUnsaved}:{records:Professional[];visible:boolean;onUnsaved:(v:boolean)=>void}){
  const [events,setEvents]=useState<Scale[]>([]),[event,setEvent]=useState<Scale|null>(null),[dirty,setDirty]=useState(false),[loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[started,setStarted]=useState(false);
  const [form,setForm]=useState<ScaleDraft|null>(null),[qty,setQty]=useState<number[]>([0,0,0,0,0]),[editing,setEditing]=useState(false),[statusFilter,setStatusFilter]=useState(""),[roleFilter,setRoleFilter]=useState(""),[personSearch,setPersonSearch]=useState(""),[newRole,setNewRole]=useState<ScaleRole>("Garçom"),[expanded,setExpanded]=useState<string|null>(null),[scope,setScope]=useState("all"),[money,setMoney]=useState(false);
+ const [clientSearch,setClientSearch]=useState(""),[dateSearch,setDateSearch]=useState("");
  const busy=useRef(false);
  async function load(){if(busy.current)return;setLoading(true);setError("");try{const list=await listScales();setEvents(list);setEvent(old=>list.find(e=>e.id===old?.id)||list[0]||null);setDirty(false)}catch(e){setError("Não foi possível carregar escalas: "+(e as Error).message)}finally{setLoading(false)}}
  useEffect(()=>{if(visible&&!started){setStarted(true);void load()}},[visible,started]);
@@ -36,16 +37,18 @@ export default function Scales({records,visible,onUnsaved}:{records:Professional
  useEffect(()=>{if(!dirty||saving||error)return;const t=setTimeout(()=>void persist(),1000);return()=>clearTimeout(t)},[event,dirty,saving,error]);
  function mutate(next:Scale){setEvent(next);setDirty(true);setError("");setMessage("")}
  function patch(s:Slot,v:Partial<Slot>){if(!event)return;mutate({...event,slots:event.slots.map(x=>x.id===s.id?{...x,...v}:x)})}
- function selectEvent(id:string){if(dirty||saving)return;setEvent(events.find(e=>e.id===id)||null);setStatusFilter("");setRoleFilter("");setExpanded(null);setMessage("");setError("")}
+ function selectEvent(id:string){if(dirty||saving||loading||form||id===event?.id)return;setEvent(events.find(e=>e.id===id)||null);setStatusFilter("");setRoleFilter("");setExpanded(null);setMessage("");setError("")}
  function openForm(edit:boolean){setEditing(edit);setForm(edit&&event?{...event}:blank());setQty([0,0,0,0,0]);setError("")}
  async function submitForm(ev:FormEvent){ev.preventDefault();if(!form||busy.current)return;
   if(!form.client.trim()||!form.date){setError("Informe cliente e data.");return}
   if(editing&&event){mutate({...event,...form,slots:event.slots});setForm(null);return}
   busy.current=true;setSaving(true);setError("");
-  try{const slots=scaleRoles.flatMap((r,i)=>Array.from({length:qty[i]},()=>newSlot(r)));const saved=await saveScale({...form,slots});setEvents(old=>[saved,...old]);setEvent(saved);setForm(null);setDirty(false);setMessage("Evento criado e salvo na nuvem.");setStatusFilter("");setRoleFilter("");setExpanded(null)}
+  try{const slots=scaleRoles.flatMap((r,i)=>Array.from({length:qty[i]},()=>newSlot(r)));const saved=await saveScale({...form,slots});setEvents(old=>[saved,...old]);setEvent(saved);setClientSearch("");setDateSearch("");setForm(null);setDirty(false);setMessage("Evento criado e salvo na nuvem.");setStatusFilter("");setRoleFilter("");setExpanded(null)}
   catch(e){setError("Não foi possível criar: "+(e as Error).message)}finally{setSaving(false);busy.current=false}
  }
  async function removeEvent(){if(!event||dirty||busy.current||!confirm("Excluir a escala de "+event.client+"? Os cadastros de profissionais serão preservados."))return;busy.current=true;setSaving(true);try{await deleteScale(event);const remaining=events.filter(x=>x.id!==event.id);setEvents(remaining);setEvent(remaining[0]||null);setMessage("Escala excluída.");setError("")}catch(e){setError((e as Error).message)}finally{setSaving(false);busy.current=false}}
+ const matchingEvents=filterEvents(events,clientSearch,dateSearch);
+ const switchLocked=dirty||saving||loading||!!form;
  const all=event?.slots||[],confirmed=all.filter(s=>statusOf(s)==="Confirmado"),pending=all.filter(s=>statusOf(s)==="Pendente"),refused=all.filter(s=>statusOf(s)==="Recusado"),vacant=all.filter(s=>!s.person);
  const shown=all.filter(s=>(!statusFilter||statusOf(s)===statusFilter)&&(!roleFilter||s.role===roleFilter));
  const exportRows=scope==="confirmed"?confirmed:all;
@@ -67,7 +70,23 @@ export default function Scales({records,visible,onUnsaved}:{records:Professional
    <div className="wide"><button className="primary" type="submit">{saving?"Salvando...":editing?"Salvar alterações":"Criar escala"}</button></div>
   </fieldset></form>}
   {loading?<section className="panel"><p>Carregando escalas da nuvem...</p></section>:!event?<section className="panel empty"><CalendarDays size={30}/><h3>Nenhum evento cadastrado</h3><p>Crie o primeiro evento para montar sua escala.</p></section>:<>
-   <section className="panel"><div className="sc-event-grid"><Field label="Cliente / evento"><select disabled={dirty||saving||!!form} value={event.id} onChange={e=>selectEvent(e.target.value)}>{events.slice().sort((a,b)=>b.date.localeCompare(a.date)||a.client.localeCompare(b.client)).map(e=><option key={e.id} value={e.id}>{e.client} · {displayDate(e.date)}</option>)}</select></Field>
+   <section className="panel sc-event-picker" aria-label="Consultar eventos">
+    <div className="listhead"><h3>Consultar eventos</h3><small role="status">{matchingEvents.length} de {events.length} eventos</small></div>
+    <div className="sc-event-filters">
+     <Field label="Nome do cliente"><div className="searchbox"><Search size={17}/><input type="search" placeholder="Digite parte do nome" value={clientSearch} onChange={e=>setClientSearch(e.target.value)}/></div></Field>
+     <Field label="Data do evento"><input type="date" value={dateSearch} onChange={e=>setDateSearch(e.target.value)}/></Field>
+     <button type="button" className="secondary" disabled={!clientSearch&&!dateSearch} onClick={()=>{setClientSearch("");setDateSearch("")}}>Limpar filtros</button>
+    </div>
+    <div className="sc-event-list"><table className="sc-event-table"><thead><tr><th scope="col">Data</th><th scope="col">Dia da semana</th><th scope="col">Início</th><th scope="col">Término previsto</th><th scope="col">Cliente</th></tr></thead><tbody>
+     {matchingEvents.map(item=><tr key={item.id} className={item.id===event.id?"is-selected":""} data-locked={switchLocked} onClick={()=>selectEvent(item.id)}>
+      <td>{displayDate(item.date)}</td><td>{eventWeekday(item.date)}</td><td>{item.start||"—"}</td><td>{item.end||"—"}</td>
+      <td><button type="button" className="sc-event-link" aria-current={item.id===event.id?"true":undefined} disabled={switchLocked} onClick={e=>{e.stopPropagation();selectEvent(item.id)}}>{item.client}{item.id===event.id&&<Check size={16} aria-label="Selecionado"/>}</button></td>
+     </tr>)}
+     {!matchingEvents.length&&<tr><td colSpan={5} className="empty">Nenhum evento encontrado. Ajuste os filtros.</td></tr>}
+    </tbody></table></div>
+    {switchLocked&&<p className="note sc-picker-note">Conclua ou salve as alterações atuais para selecionar outro evento.</p>}
+   </section>
+   <section className="panel"><div className="sc-event-grid"><div><small>Evento selecionado</small><strong>{event.client}</strong></div>
     <div><small>Data</small><strong>{displayDate(event.date)}</strong></div><div><small>Início</small><strong>{event.start||"—"}</strong></div><div><small>Término previsto</small><strong>{event.end||"—"}</strong></div><div><small>Finalização real</small><strong>{event.finish||"—"}</strong></div></div>
     <div className="sc-event-meta"><span className="muted">Local: {event.location||"Não informado"}</span><div className="sc-tools"><button className="secondary compact" disabled={dirty||saving||!!form} onClick={()=>openForm(true)}>Editar evento</button><button className="secondary compact" disabled={dirty||saving||!!form} onClick={()=>void load()}><RefreshCw size={15}/> Atualizar</button><button className="danger-btn compact" disabled={dirty||saving||!!form} onClick={()=>void removeEvent()}><Trash2 size={15}/> Excluir</button></div></div></section>
    <div className="stats sc-stats">{[["Total de vagas",all.length],["Confirmados",confirmed.length],["Aguardando",pending.length],["Recusados",refused.length],["Em aberto",vacant.length]].map(([label,n],i)=><div className="stat" key={label}><div className={"stat-icon sc-stat-"+i}>{i===1?<Check size={18}/>:i===2?<Clock size={18}/>:<Users size={18}/>}</div><div><span>{label}</span><strong>{n}</strong></div></div>)}</div>
