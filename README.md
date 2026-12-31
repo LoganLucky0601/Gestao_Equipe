@@ -32,3 +32,7 @@ O botão já chama Supabase Auth, mas precisa de configuração administrativa d
 3. No [Supabase — Authentication](https://supabase.com/dashboard/project/vexzlynpluwgllhukekk/auth/providers), habilite Google, insira o Client ID e o Client Secret do Google e salve. Não coloque o Client Secret neste repositório.
 4. Em URL Configuration do Supabase, configure Site URL e adicione à lista de Redirect URLs: `https://loganlucky0601.github.io/Gestao_Equipe/`.
 5. Volte à aplicação e selecione Continuar com Google. O login por e-mail continua disponível.
+
+## Gestão de escalas (v2)
+
+A aba Gestão de escalas permite criar eventos, selecionar profissionais habilitados, registrar confirmação, chegada, saída individual, carga combinada, cachê e valor por hora extra. A finalização geral e o término previsto são opcionais. Se não houver saída nem finalização real, o cálculo usa o término previsto e é identificado como previsão. A carga base inicial é 8h30 para garçom, 10h para maître e 12h para copeiro; funções duplas assumem a referência de maître ou copeiro e podem ser ajustadas individualmente. As extras são calculadas proporcionalmente aos minutos excedentes. Os valores são opcionais e a exportação de pagamentos é opt-in. As escalas têm salvamento automático em `public.event_scales`, políticas RLS por conta e controle de revisão; nenhum cadastro profissional é modificado. O CSV é compatível com Excel e o botão de impressão permite salvar PDF. O histórico individual anterior permanece independente.

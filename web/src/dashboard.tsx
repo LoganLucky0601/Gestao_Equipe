@@ -8,6 +8,7 @@ const displayDate=(s:string)=>s.split("-").reverse().join("/");
 const blankFilters={search:"",role:"",priority:"",work:"",day:"",period:"",status:"",home:false,fav:false};
 type Filters=typeof blankFilters;
 import {request} from "./backend";
+import Scales from "./scales";
 function Field({title,children,wide=false}:{title:string;children:ReactNode;wide?:boolean}){return <label className={"field"+(wide?" wide":"")}><span>{title}</span>{children}</label>}
 function Choice({values,value,onChange,all,unknown="Não informado"}:{values:readonly string[];value:string;onChange:(s:string)=>void;all?:string;unknown?:string}){return <select value={value} onChange={e=>onChange(e.target.value)}>{all&&<option value="">{all}</option>}{values.map(v=><option value={v} key={v}>{v==="?"?unknown:v}</option>)}</select>}
 function Stat({title,value,icon}:{title:string;value:number;icon:ReactNode}){return <div className="stat"><div className="stat-icon">{icon}</div><div><span>{title}</span><strong>{value}</strong></div></div>}
@@ -16,7 +17,8 @@ function whatsapp(phone:string){let n=phone.replace(/\D/g,"");if(n.length===10||
 function download(records:Professional[]){const blob=new Blob([JSON.stringify(records,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="rullus-prestadores-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();URL.revokeObjectURL(url)}
 
 export default function Dashboard({onLogout,email}:{onLogout:()=>void,email:string}){
-  const [records,setRecords]=useState<Professional[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[toast,setToast]=useState(""),[tab,setTab]=useState<"list"|"dash"|"detail">("list"),[filters,setFilters]=useState<Filters>(blankFilters),[sort,setSort]=useState("priority"),[page,setPage]=useState(0),[selected,setSelected]=useState<Professional|null>(null),[draft,setDraft]=useState<Profile>(emptyProfile),[event,setEvent]=useState({name:"",date:"",role:"Garçom" as Role,status:"Pendente" as Profile["history"][number]["status"]});
+  const [records,setRecords]=useState<Professional[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[toast,setToast]=useState(""),[tab,setTab]=useState<"list"|"dash"|"detail"|"scales">("list"),[filters,setFilters]=useState<Filters>(blankFilters),[sort,setSort]=useState("priority"),[page,setPage]=useState(0),[selected,setSelected]=useState<Professional|null>(null),[draft,setDraft]=useState<Profile>(emptyProfile),[event,setEvent]=useState({name:"",date:"",role:"Garçom" as Role,status:"Pendente" as Profile["history"][number]["status"]});
+  const [scalesUnsaved,setScalesUnsaved]=useState(false);
   async function load(){setLoading(true);setError("");try{const d=await request();setRecords(d.records)}catch(e){setError(e instanceof Error?e.message:"Erro ao carregar.")}finally{setLoading(false)}}
   useEffect(()=>{void load()},[]);
   useEffect(()=>{if(!toast)return;const t=setTimeout(()=>setToast(""),4500);return()=>clearTimeout(t)},[toast]);
@@ -27,7 +29,7 @@ export default function Dashboard({onLogout,email}:{onLogout:()=>void,email:stri
   const perPage=10;const currentPage=Math.min(page,Math.max(0,Math.ceil(filtered.length/perPage)-1));
   const counts={total:records.length,waiter:records.filter(r=>r.primary==="Garçom").length,maitre:records.filter(r=>r.primary==="Maître").length,copeiro:records.filter(r=>r.primary==="Copeiro").length,priority:records.filter(r=>r.class==="A").length};
   function stats(){return <div className="stats"><Stat title="Cadastrados" value={counts.total} icon={<Users size={19}/>}/><Stat title="Garçons" value={counts.waiter} icon={<Users size={19}/>}/><Stat title="Maîtres" value={counts.maitre} icon={<ClipboardList size={19}/>}/><Stat title="Copeiros" value={counts.copeiro} icon={<Users size={19}/>}/><Stat title="Classe A" value={counts.priority} icon={<Star size={19}/>}/></div>}
-  const go=(which:"list"|"dash")=>{setTab(which)};
+  const go=(which:"list"|"dash"|"scales")=>{setTab(which)};
   function open(r:Professional|null){setSelected(r);setDraft(r?structuredClone(r):emptyProfile());setError("");setEvent({name:"",date:"",role:r?.primary??"Garçom",status:"Pendente"});setTab("detail");window.scrollTo({top:0,behavior:"smooth"})}
   const patch=<K extends keyof Profile>(key:K,v:Profile[K])=>setDraft(d=>({...d,[key]:v}));
   function toggleExtra(role:Role,yes:boolean){patch("extra",yes?[...draft.extra,role]:draft.extra.filter(r=>r!==role))}
@@ -54,8 +56,8 @@ export default function Dashboard({onLogout,email}:{onLogout:()=>void,email:stri
     }catch(e){setError((e as Error).message)}finally{setBusy(false)}
   }
   return <div className="shell">
-    <header className="top"><div className="brand"><div className="brand-mark">R</div><div><strong>Rullus <span>· Gestão de equipes</span></strong><small>Cadastro de prestadores</small></div></div><div className="header-right"><div className={"cloud "+(error?"bad":"")}>{loading?<RefreshCw size={17} className="spin"/>:error?<CloudOff size={18}/>:<CloudCheck size={19}/>}<span>{loading?"Conectando":error?"Verificar conexão":"Dados em nuvem"}</span></div><button className="secondary compact" title={email} onClick={onLogout}>Sair</button></div></header>
-    <nav className="nav"><button className={tab!=="dash"?"active":""} onClick={()=>go("list")}><Users size={18}/> Profissionais</button><button className={tab==="dash"?"active":""} onClick={()=>go("dash")}><LayoutDashboard size={18}/> Painel geral</button></nav>
+    <header className="top"><div className="brand"><div className="brand-mark">R</div><div><strong>Rullus <span>· Gestão de equipes</span></strong><small>Cadastro de prestadores</small></div></div><div className="header-right"><div className={"cloud "+(error?"bad":"")}>{loading?<RefreshCw size={17} className="spin"/>:error?<CloudOff size={18}/>:<CloudCheck size={19}/>}<span>{loading?"Conectando":error?"Verificar conexão":"Dados em nuvem"}</span></div><button className="secondary compact" title={email} onClick={()=>{if(!scalesUnsaved||confirm("Há alterações de escala não salvas. Sair mesmo assim?"))onLogout()}}>Sair</button></div></header>
+    <nav className="nav"><button className={tab==="list"||tab==="detail"?"active":""} onClick={()=>go("list")}><Users size={18}/> Profissionais</button><button className={tab==="dash"?"active":""} onClick={()=>go("dash")}><LayoutDashboard size={18}/> Painel geral</button><button className={tab==="scales"?"active":""} onClick={()=>go("scales")}><ClipboardList size={18}/> Gestão de escalas</button></nav>
     <main>
       {error&&<div className="notice error" role="alert">{error}<button className="secondary compact" onClick={()=>tab==="detail"?setError(""):load()}>{tab==="detail"?"Fechar":"Tentar novamente"}</button></div>}
       {toast&&<div className="toast" role="status"><Check size={17}/>{toast}<button className="icon" onClick={()=>setToast("")} aria-label="Fechar aviso"><X size={17}/></button></div>}
@@ -89,6 +91,7 @@ export default function Dashboard({onLogout,email}:{onLogout:()=>void,email:stri
       <fieldset className="group wide"><legend>Histórico de eventos</legend>{draft.history.length?draft.history.map(h=><div className="eventrow" key={h.id}><div><strong>{h.name}</strong><small>{displayDate(h.date)} · {h.role}</small></div><Choice values={eventStatuses} value={h.status} onChange={v=>updateEvent(h.id,v as Profile["history"][number]["status"])}/><button type="button" className="icon danger" title="Remover evento" aria-label={"Remover "+h.name} onClick={()=>patch("history",draft.history.filter(x=>x.id!==h.id))}><X size={18}/></button></div>):<p className="muted">Nenhum evento registrado.</p>}
       <div className="formgrid add-event"><Field title="Evento"><input value={event.name} maxLength={200} onChange={e=>setEvent(s=>({...s,name:e.target.value}))} placeholder="Nome do evento"/></Field><Field title="Data"><input type="date" value={event.date} onChange={e=>setEvent(s=>({...s,date:e.target.value}))}/></Field><Field title="Função"><Choice values={[draft.primary,...draft.extra]} value={event.role} onChange={v=>setEvent(s=>({...s,role:v as Role}))}/></Field><Field title="Confirmação"><Choice values={eventStatuses} value={event.status} onChange={v=>setEvent(s=>({...s,status:v as Profile["history"][number]["status"]}))}/></Field><button type="button" className="secondary" onClick={addEvent}><Plus size={17}/> Adicionar ao histórico</button></div></fieldset>
       <div className="form-actions wide"><button className="primary" type="submit" disabled={busy}>{busy?"Salvando...":<><Check size={18}/> Salvar cadastro</>}</button><button type="button" className="secondary" onClick={()=>go("list")}>Cancelar</button>{selected&&<button type="button" className="danger-btn" onClick={remove}><Trash2 size={17}/> Excluir</button>}</div></fieldset></form></>}
+      <Scales records={records} visible={tab==="scales"} onUnsaved={setScalesUnsaved}/>
     </main>
   </div>
 }
