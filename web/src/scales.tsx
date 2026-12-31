@@ -6,7 +6,7 @@ import {listScales,saveScale,deleteScale} from "./scales-backend";
 import "./scales.css";
 
 const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-const blank=():ScaleDraft=>({client:"",location:"",date:today(),start:"",end:"",finish:"",slots:[]});
+const blank=():ScaleDraft=>({client:"",eventType:"",location:"",date:today(),start:"",end:"",finish:"",slots:[]});
 function csvCell(x:string){return '"'+(/^[=+\-@\t\r]/.test(x)?"'"+x:x).replace(/"/g,'""')+'"'}
 function download(e:Scale,rows:Slot[],money:boolean){
  const head=["Cliente","Data","Local","Início evento","Término previsto","Finalização geral",...exportHeaders(money)];
@@ -68,6 +68,7 @@ export default function Scales({records,visible,onUnsaved}:{records:Professional
   {form&&<form className="panel sc-form" onSubmit={submitForm}><div className="listhead"><h3>{editing?"Editar evento":"Novo evento"}</h3><button type="button" className="secondary compact" disabled={saving} onClick={()=>{setForm(null);setError("")}}>Cancelar</button></div><fieldset disabled={saving} className="formgrid">
    <Field label="Cliente / evento"><input required maxLength={200} value={form.client} onChange={e=>setForm({...form,client:e.target.value})}/></Field>
    <Field label="Data do evento"><input type="date" required value={form.date} onChange={e=>setForm({...form,date:e.target.value})}/></Field>
+   <Field label="Tipo de evento (opcional)"><input maxLength={100} value={form.eventType} onChange={e=>setForm({...form,eventType:e.target.value})} placeholder="Ex.: Casamento, aniversário, corporativo"/></Field>
    <Field label="Local (opcional)"><input maxLength={300} value={form.location} onChange={e=>setForm({...form,location:e.target.value})}/></Field>
    {([["start","Início do evento"],["end","Término previsto"],["finish","Finalização real (inclui organização)"]] as const).map(([key,label])=><Field key={key} label={label+" (opcional)"}><input type="time" value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})}/></Field>)}
    {!editing&&<fieldset className="group wide"><legend>Quantidade de vagas por função</legend><div className="sc-quantities">{scaleRoles.map((r,i)=><Field label={r} key={r}><input type="number" min="0" max="100" step="1" value={qty[i]} onChange={e=>setQty(old=>old.map((q,j)=>i===j?Math.min(100,Math.max(0,Math.floor(Number(e.target.value)||0))):q))}/></Field>)}</div><p className="note">Cada função dupla ocupa uma vaga e conta como um garçom.</p></fieldset>}
@@ -86,18 +87,19 @@ export default function Scales({records,visible,onUnsaved}:{records:Professional
      <button type="button" className="secondary" disabled={!clientSearch&&!dateSearch&&!dateFrom&&!dateTo&&!period} onClick={clearEventFilters}>Limpar filtros</button>
     </div>
     {invalidPeriod&&<p className="note sc-warning sc-picker-note" role="alert">A data final deve ser igual ou posterior à data inicial.</p>}
-    <div className="sc-event-list"><table className="sc-event-table"><thead><tr><th scope="col">Data</th><th scope="col">Dia da semana</th><th scope="col">Início</th><th scope="col">Término previsto</th><th scope="col">Cliente</th></tr></thead><tbody>
+    <div className="sc-event-list"><table className="sc-event-table"><thead><tr><th scope="col">Data</th><th scope="col">Dia da semana</th><th scope="col">Início</th><th scope="col">Término previsto</th><th scope="col">Cliente</th><th scope="col">Tipo de evento</th></tr></thead><tbody>
      {matchingEvents.map(item=><tr key={item.id} className={item.id===event.id?"is-selected":""} data-locked={switchLocked} onClick={()=>selectEvent(item.id)}>
       <td>{displayDate(item.date)}</td><td>{eventWeekday(item.date)}</td><td>{item.start||"—"}</td><td>{item.end||"—"}</td>
       <td><button type="button" className="sc-event-link" aria-current={item.id===event.id?"true":undefined} disabled={switchLocked} onClick={e=>{e.stopPropagation();selectEvent(item.id)}}>{item.client}{item.id===event.id&&<Check size={16} aria-label="Selecionado"/>}</button></td>
+      <td>{item.eventType||"—"}</td>
      </tr>)}
-     {!matchingEvents.length&&<tr><td colSpan={5} className="empty">{invalidPeriod?"Corrija o período para consultar os eventos.":"Nenhum evento encontrado. Ajuste os filtros."}</td></tr>}
+     {!matchingEvents.length&&<tr><td colSpan={6} className="empty">{invalidPeriod?"Corrija o período para consultar os eventos.":"Nenhum evento encontrado. Ajuste os filtros."}</td></tr>}
     </tbody></table></div>
     {switchLocked&&<p className="note sc-picker-note">Conclua ou salve as alterações atuais para selecionar outro evento.</p>}
    </section>
    <section className="panel"><div className="sc-event-grid"><div><small>Evento selecionado</small><strong>{event.client}</strong></div>
     <div><small>Data</small><strong>{displayDate(event.date)}</strong></div><div><small>Início</small><strong>{event.start||"—"}</strong></div><div><small>Término previsto</small><strong>{event.end||"—"}</strong></div><div><small>Finalização real</small><strong>{event.finish||"—"}</strong></div></div>
-    <div className="sc-event-meta"><span className="muted">Local: {event.location||"Não informado"}</span><div className="sc-tools"><button className="secondary compact" disabled={dirty||saving||!!form} onClick={()=>openForm(true)}>Editar evento</button><button className="secondary compact" disabled={dirty||saving||!!form} onClick={()=>void load()}><RefreshCw size={15}/> Atualizar</button><button className="danger-btn compact" disabled={dirty||saving||!!form} onClick={()=>void removeEvent()}><Trash2 size={15}/> Excluir</button></div></div></section>
+    <div className="sc-event-meta"><span className="muted">Local: {event.location||"Não informado"}{event.eventType&&<> · Tipo de evento: {event.eventType}</>}</span><div className="sc-tools"><button className="secondary compact" disabled={dirty||saving||!!form} onClick={()=>openForm(true)}>Editar evento</button><button className="secondary compact" disabled={dirty||saving||!!form} onClick={()=>void load()}><RefreshCw size={15}/> Atualizar</button><button className="danger-btn compact" disabled={dirty||saving||!!form} onClick={()=>void removeEvent()}><Trash2 size={15}/> Excluir</button></div></div></section>
    <div className="stats sc-stats">{[["Total de vagas",all.length],["Confirmados",confirmed.length],["Aguardando",pending.length],["Recusados",refused.length],["Em aberto",vacant.length]].map(([label,n],i)=><div className="stat" key={label}><div className={"stat-icon sc-stat-"+i}>{i===1?<Check size={18}/>:i===2?<Clock size={18}/>:<Users size={18}/>}</div><div><span>{label}</span><strong>{n}</strong></div></div>)}</div>
    <section className="panel sc-cost"><div><small>Custo calculado dos confirmados</small><strong>{brl(cost)}</strong></div><p className="note">{unknown} confirmação(ões) com valor ou jornada incompletos. Valores previstos são estimativas.</p></section>
    <section className="panel"><div className="listhead"><div><h3>Equipe do evento</h3><small>{confirmed.length} de {all.length} vagas confirmadas</small></div><div className="sc-tools"><select aria-label="Filtrar status" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="">Todos os status</option>{[...scaleStatuses,"Em aberto"].map(s=><option key={s}>{s}</option>)}</select><select aria-label="Filtrar função" value={roleFilter} onChange={e=>setRoleFilter(e.target.value)}><option value="">Todas as funções</option>{scaleRoles.map(s=><option key={s}>{s}</option>)}</select></div></div>

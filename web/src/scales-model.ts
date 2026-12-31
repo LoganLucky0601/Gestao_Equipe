@@ -11,7 +11,7 @@ export const slotSchema=z.object({
  reference:z.number().int().min(0).max(1440), base:money, rate:money
 });
 export const scaleSchema=z.object({
- client:z.string().trim().min(1).max(200), location:z.string().max(300), date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+ client:z.string().trim().min(1).max(200), eventType:z.string().trim().max(100).default(""), location:z.string().max(300), date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
  start:time,end:time,finish:time,slots:z.array(slotSchema).max(500)
 });
 export type Slot=z.infer<typeof slotSchema>;

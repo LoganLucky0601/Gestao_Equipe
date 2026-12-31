@@ -11,7 +11,8 @@
 .sc-event-filters input,.sc-event-filters select{min-width:0}
 @media(max-width:1020px){.sc-event-filters,.sc-event-filters.is-period{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sc-event-list{margin-top:14px;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px}
-.sc-event-table{min-width:650px;table-layout:auto}
+.sc-event-table{min-width:790px;table-layout:auto}
+.sc-event-table td:nth-child(5),.sc-event-table td:nth-child(6){overflow-wrap:anywhere}
 .sc-event-table th{width:auto!important;position:sticky;top:0;z-index:1;white-space:nowrap;background:var(--paper)}
 .sc-event-table td:nth-child(-n+4){white-space:nowrap}
 .sc-event-table tr[data-locked="false"]{cursor:pointer}

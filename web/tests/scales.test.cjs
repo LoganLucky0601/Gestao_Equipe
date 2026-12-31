@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {calculate,duration,defaultReference,newSlot,hasConflict,exportData,exportHeaders,filterEvents,eventWeekday}=require(process.argv[2]);
+const {scaleSchema,calculate,duration,defaultReference,newSlot,hasConflict,exportData,exportHeaders,filterEvents,eventWeekday}=require(process.argv[2]);
 const slot={...newSlot('Garçom'),person:'00000000-0000-4000-8000-000000000001',status:'Confirmado',name:'Exemplo',arrival:'09:30',departure:'20:00',base:220,rate:70};
 assert.deepEqual(calculate(slot,{end:'18:00',finish:''}),{departure:'20:00',estimate:false,worked:630,extra:120,extraValue:140,total:360});
 assert.equal(calculate({...slot,departure:'18:00'},{end:'20:00',finish:'20:00'}).total,220);
@@ -45,3 +45,16 @@ assert.deepEqual(filterEvents(periodExamples,'','','','2027-01-08').map(e=>e.id)
 assert.deepEqual(filterEvents(periodExamples,'','','2027-01-09','2027-01-08'),[]);
 assert.deepEqual(filterEvents(periodExamples,'','','2026-12-31','2027-01-07'),[]);
 console.log('OK: períodos inclusivos, combinação com cliente, limites opcionais e intervalo inválido.');
+
+
+// The optional event type is preserved through the JSON payload without
+// requiring any database migration or changes to existing event records.
+const legacyPayload={client:"Cliente de exemplo",location:"",date:"2027-01-08",start:"",end:"",finish:"",slots:[slot]};
+assert.equal(scaleSchema.parse(legacyPayload).eventType,"");
+assert.equal(scaleSchema.parse({...legacyPayload,eventType:"  Casamento  "}).eventType,"Casamento");
+assert.equal(scaleSchema.parse({...legacyPayload,eventType:""}).eventType,"");
+const savedPayload=JSON.parse(JSON.stringify(scaleSchema.parse({...legacyPayload,eventType:"Aniversário de 15 anos"})));
+assert.equal(scaleSchema.parse(savedPayload).eventType,"Aniversário de 15 anos");
+assert.deepEqual(savedPayload.slots,legacyPayload.slots);
+assert.equal(scaleSchema.safeParse({...legacyPayload,eventType:"x".repeat(101)}).success,false);
+console.log("OK: tipo de evento opcional, compatibilidade com escalas antigas, validação e persistência no JSON.");
