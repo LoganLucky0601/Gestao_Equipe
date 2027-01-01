@@ -70,7 +70,7 @@ for(const main of ["Garçom","Maître","Copeiro"]){
   for(const extra of allowedExtras(main)){
     const p=professionalSchema.parse(profile(main,[extra]));
     assert.equal(qualified(p,main),true);
-    assert.equal(qualified(p,extra),true);
+    assert.equal(qualified(p,extra),extra!=="Copeiro");
     assert.equal(qualified(p,complementaryLabel(main,extra)),true);
     assert.equal(eligible(p,extra.includes("Copeiro")||main==="Copeiro"?"Garçom/Copeiro":"Garçom/Maître"),true);
   }
@@ -105,3 +105,20 @@ assert.equal(professionalSchema.parse(oldMaitre).maitreWaiterCopeiro,false);
 assert.equal(qualified(professionalSchema.parse(oldMaitre),"Garçom/Copeiro"),false);
 assert.equal(professionalSchema.safeParse({...profile("Garçom",[]),maitreWaiterCopeiro:true}).success,false);
 console.log("OK: maître habilitado para garçom/copeiro sem agir como copeiro isolado; opções independentes e registros antigos preservados.");
+
+// Standalone copeiro and the combined role are separate in both the
+// professional search and the event-scale candidate selection.
+const waiterOnly=profile("Garçom",[]);
+const waiterDual=profile("Garçom",["Copeiro"]);
+const copeiroOnly=profile("Copeiro",[]);
+const copeiroDual=profile("Copeiro",["Garçom"]);
+const sample=[waiterOnly,waiterDual,copeiroOnly,copeiroDual,maitreBoth];
+assert.deepEqual(sample.filter(p=>qualified(p,"Copeiro")),[copeiroOnly,copeiroDual]);
+assert.deepEqual(sample.filter(p=>qualified(p,"Garçom/Copeiro")),[waiterDual,copeiroDual,maitreBoth]);
+assert.deepEqual(sample.filter(p=>eligible(p,"Copeiro")),[copeiroOnly,copeiroDual]);
+assert.deepEqual(sample.filter(p=>eligible(p,"Garçom/Copeiro")),[waiterDual,copeiroDual,maitreBoth]);
+assert.equal(qualified(waiterDual,"Garçom"),true);
+assert.equal(qualified(both,"Copeiro"),false);
+assert.equal(qualified(both,"Garçom/Maître"),true);
+assert.equal(professionalSchema.parse(waiterDual).extra[0],"Copeiro");
+console.log("OK: filtro e escalas distinguem Copeiro de Garçom/Copeiro; dados existentes preservados.");

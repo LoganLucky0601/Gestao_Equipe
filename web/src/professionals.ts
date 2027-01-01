@@ -49,6 +49,8 @@ export const selectedComplementaryLabels=(r:Profile):string[]=>[
   ...(r.primary==="Maître"&&r.maitreWaiterCopeiro?["Garçom/Copeiro"]:[])
 ];
 export const qualified=(r:Profile,role:string):boolean=>{
+  // A combined waiter/copeiro qualification is not a standalone copeiro.
+  if(role==="Copeiro")return r.primary==="Copeiro";
   if(r.primary==="Maître"&&r.maitreWaiterCopeiro&&role==="Garçom/Copeiro")return true;
   const has=(value:string)=>r.primary===value||r.extra.some(e=>e===value);
   if(role==="Maître/Garçom"||combinedRoles.some(v=>v===role))return role.split("/").every(has);
