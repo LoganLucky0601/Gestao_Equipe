@@ -19,7 +19,7 @@ export type ScaleDraft=z.infer<typeof scaleSchema>;
 export type Scale=ScaleDraft&{id:string;revision:number};
 export const defaultReference=(role:ScaleRole)=>role.includes("Copeiro")?720:role.includes("Maître")?600:510;
 export const newSlot=(role:ScaleRole):Slot=>({id:crypto.randomUUID(),role,person:null,name:"",status:"Pendente",notes:"",arrival:"",departure:"",reference:defaultReference(role),base:null,rate:null});
-export const eligible=(p:Professional,role:ScaleRole)=>role.split("/").every(r=>qualified(p,r));
+export const eligible=(p:Professional,role:ScaleRole)=>qualified(p,role);
 export const statusOf=(s:Slot)=>s.person?s.status:"Em aberto";
 export const clock=(t:string)=>{const [h,m]=t.split(":").map(Number);return h*60+m};
 export const duration=(arrival:string,end:string)=>!arrival||!end?null:(clock(end)-clock(arrival)+1440)%1440;

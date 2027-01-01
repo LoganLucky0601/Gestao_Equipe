@@ -7,7 +7,20 @@ export const days = ["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Dom
 export const periods = ["Manhã","Tarde","Noite"] as const;
 export const eventStatuses = ["Pendente","Confirmado","Não disponível","Realizado"] as const;
 export type Role = typeof roles[number];
-export const allowedExtras=(main:Role):Role[] => main==="Maître"?["Garçom"]:roles.filter(r=>r!==main);
+// Store the individual additional qualification, keeping compatibility with
+// the existing cloud records and combined roles in event scales.
+export const allowedExtras=(main:Role):Role[] => main==="Garçom"?["Copeiro","Maître"]:["Garçom"];
+const storedExtras=(main:Role):Role[] => main==="Copeiro"?["Garçom","Maître"]:allowedExtras(main);
+export const combinedRoles=["Garçom/Copeiro","Garçom/Maître"] as const;
+export const complementaryLabel=(main:Role,extra:Role):string=>{
+  if(main==="Garçom")return "Garçom/"+extra;
+  if(extra==="Garçom")return main==="Maître"?"Maître/Garçom":"Garçom/Copeiro";
+  return extra+" (cadastro anterior)";
+};
+export const complementaryOptions=(main:Role,selected:Role[]):Role[]=>[
+  ...allowedExtras(main),
+  ...selected.filter(r=>!allowedExtras(main).includes(r)&&storedExtras(main).includes(r))
+];
 export const normalize=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("pt-BR").trim().replace(/\s+/g," ");
 const rating=z.enum(["?","1","2","3","4","5"]);
 export const professionalSchema=z.object({
@@ -23,9 +36,13 @@ export const professionalSchema=z.object({
   ratings:z.tuple([rating,rating,rating,rating]),
   history:z.array(z.object({id:z.string().min(1).max(100),name:z.string().trim().min(1).max(200),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),role:z.enum(roles),status:z.enum(eventStatuses)})).max(1000),
 }).superRefine((p,ctx)=>{
-  if(p.extra.some(r=>!allowedExtras(p.primary).includes(r))||new Set(p.extra).size!==p.extra.length) ctx.addIssue({code:"custom",path:["extra"],message:"Funções complementares inválidas."});
+  if(p.extra.some(r=>!storedExtras(p.primary).includes(r))||new Set(p.extra).size!==p.extra.length) ctx.addIssue({code:"custom",path:["extra"],message:"Funções complementares inválidas."});
 });
 export type Profile=z.infer<typeof professionalSchema>;
 export type Professional=Profile & {id:string;revision:number};
 export const emptyProfile=():Profile=>({name:"",primary:"Garçom",class:"?",extra:[],home:false,fav:false,work:"?",status:"?",phone:"",availability:[],notes:"",ratings:["?","?","?","?"],history:[]});
-export const qualified=(r:Profile,role:string)=>r.primary===role||r.extra.some(e=>e===role);
+export const qualified=(r:Profile,role:string):boolean=>{
+  const has=(value:string)=>r.primary===value||r.extra.some(e=>e===value);
+  if(role==="Maître/Garçom"||combinedRoles.some(v=>v===role))return role.split("/").every(has);
+  return has(role);
+};

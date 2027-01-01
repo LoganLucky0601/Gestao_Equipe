@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {scaleSchema,calculate,duration,defaultReference,newSlot,hasConflict,exportData,exportHeaders,filterEvents,eventWeekday}=require(process.argv[2]);
+const {eligible,scaleSchema,calculate,duration,defaultReference,newSlot,hasConflict,exportData,exportHeaders,filterEvents,eventWeekday}=require(process.argv[2]);
 const slot={...newSlot('Garçom'),person:'00000000-0000-4000-8000-000000000001',status:'Confirmado',name:'Exemplo',arrival:'09:30',departure:'20:00',base:220,rate:70};
 assert.deepEqual(calculate(slot,{end:'18:00',finish:''}),{departure:'20:00',estimate:false,worked:630,extra:120,extraValue:140,total:360});
 assert.equal(calculate({...slot,departure:'18:00'},{end:'20:00',finish:'20:00'}).total,220);
@@ -58,3 +58,31 @@ assert.equal(scaleSchema.parse(savedPayload).eventType,"Aniversário de 15 anos"
 assert.deepEqual(savedPayload.slots,legacyPayload.slots);
 assert.equal(scaleSchema.safeParse({...legacyPayload,eventType:"x".repeat(101)}).success,false);
 console.log("OK: tipo de evento opcional, compatibilidade com escalas antigas, validação e persistência no JSON.");
+
+const {allowedExtras,complementaryLabel,complementaryOptions,qualified,professionalSchema,emptyProfile}=require(require("node:path").join(require("node:path").dirname(process.argv[2]),"professionals.js"));
+assert.deepEqual(allowedExtras("Garçom").map(r=>complementaryLabel("Garçom",r)),["Garçom/Copeiro","Garçom/Maître"]);
+assert.deepEqual(allowedExtras("Copeiro").map(r=>complementaryLabel("Copeiro",r)),["Garçom/Copeiro"]);
+assert.deepEqual(allowedExtras("Maître").map(r=>complementaryLabel("Maître",r)),["Maître/Garçom"]);
+const profile=(primary,extra)=>({...emptyProfile(),name:"Profissional teste",primary,extra});
+for(const main of ["Garçom","Maître","Copeiro"]){
+  assert.equal(qualified(profile(main,[]),"Garçom/Copeiro"),false);
+  assert.equal(qualified(profile(main,[]),"Garçom/Maître"),false);
+  for(const extra of allowedExtras(main)){
+    const p=professionalSchema.parse(profile(main,[extra]));
+    assert.equal(qualified(p,main),true);
+    assert.equal(qualified(p,extra),true);
+    assert.equal(qualified(p,complementaryLabel(main,extra)),true);
+    assert.equal(eligible(p,extra.includes("Copeiro")||main==="Copeiro"?"Garçom/Copeiro":"Garçom/Maître"),true);
+  }
+}
+const both=professionalSchema.parse(profile("Garçom",["Copeiro","Maître"]));
+assert.equal(qualified(both,"Garçom/Copeiro"),true);
+assert.equal(qualified(both,"Garçom/Maître"),true);
+const legacy=professionalSchema.parse(profile("Copeiro",["Maître"]));
+assert.deepEqual(legacy.extra,["Maître"]);
+assert.deepEqual(complementaryOptions("Copeiro",legacy.extra),["Garçom","Maître"]);
+assert.deepEqual(complementaryOptions("Copeiro",[]),["Garçom"]);
+assert.equal(complementaryLabel("Copeiro","Maître"),"Maître (cadastro anterior)");
+assert.equal(qualified(legacy,"Maître"),true);
+assert.equal(professionalSchema.safeParse(profile("Maître",["Copeiro"])).success,false);
+console.log("OK: opções complementares por função, filtros combinados, seleção de escalas e compatibilidade dos registros anteriores.");
