@@ -59,7 +59,7 @@ assert.deepEqual(savedPayload.slots,legacyPayload.slots);
 assert.equal(scaleSchema.safeParse({...legacyPayload,eventType:"x".repeat(101)}).success,false);
 console.log("OK: tipo de evento opcional, compatibilidade com escalas antigas, validação e persistência no JSON.");
 
-const {allowedExtras,complementaryLabel,complementaryOptions,qualified,professionalSchema,emptyProfile}=require(require("node:path").join(require("node:path").dirname(process.argv[2]),"professionals.js"));
+const {allowedExtras,complementaryLabel,complementaryOptions,selectedComplementaryLabels,qualified,professionalSchema,emptyProfile}=require(require("node:path").join(require("node:path").dirname(process.argv[2]),"professionals.js"));
 assert.deepEqual(allowedExtras("Garçom").map(r=>complementaryLabel("Garçom",r)),["Garçom/Copeiro","Garçom/Maître"]);
 assert.deepEqual(allowedExtras("Copeiro").map(r=>complementaryLabel("Copeiro",r)),["Garçom/Copeiro"]);
 assert.deepEqual(allowedExtras("Maître").map(r=>complementaryLabel("Maître",r)),["Maître/Garçom"]);
@@ -86,3 +86,22 @@ assert.equal(complementaryLabel("Copeiro","Maître"),"Maître (cadastro anterior
 assert.equal(qualified(legacy,"Maître"),true);
 assert.equal(professionalSchema.safeParse(profile("Maître",["Copeiro"])).success,false);
 console.log("OK: opções complementares por função, filtros combinados, seleção de escalas e compatibilidade dos registros anteriores.");
+
+// A maître's additional waiter/copeiro shift is independently selectable.
+const maitreDual=professionalSchema.parse({...profile("Maître",[]),maitreWaiterCopeiro:true});
+assert.equal(qualified(maitreDual,"Garçom/Copeiro"),true);
+assert.equal(eligible(maitreDual,"Garçom/Copeiro"),true);
+assert.equal(qualified(maitreDual,"Copeiro"),false);
+assert.equal(qualified(maitreDual,"Garçom"),false);
+assert.deepEqual(selectedComplementaryLabels(maitreDual),["Garçom/Copeiro"]);
+const maitreBoth=professionalSchema.parse({...profile("Maître",["Garçom"]),maitreWaiterCopeiro:true});
+assert.equal(qualified(maitreBoth,"Garçom"),true);
+assert.equal(eligible(maitreBoth,"Garçom/Maître"),true);
+assert.equal(eligible(maitreBoth,"Garçom/Copeiro"),true);
+assert.deepEqual(selectedComplementaryLabels(maitreBoth),["Maître/Garçom","Garçom/Copeiro"]);
+assert.equal(professionalSchema.parse(JSON.parse(JSON.stringify(maitreBoth))).maitreWaiterCopeiro,true);
+const {maitreWaiterCopeiro:ignored,...oldMaitre}=profile("Maître",["Garçom"]);
+assert.equal(professionalSchema.parse(oldMaitre).maitreWaiterCopeiro,false);
+assert.equal(qualified(professionalSchema.parse(oldMaitre),"Garçom/Copeiro"),false);
+assert.equal(professionalSchema.safeParse({...profile("Garçom",[]),maitreWaiterCopeiro:true}).success,false);
+console.log("OK: maître habilitado para garçom/copeiro sem agir como copeiro isolado; opções independentes e registros antigos preservados.");

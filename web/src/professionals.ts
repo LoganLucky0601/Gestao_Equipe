@@ -28,6 +28,8 @@ export const professionalSchema=z.object({
   primary:z.enum(roles),
   class:z.enum(classes),
   extra:z.array(z.enum(roles)).max(2),
+  // A maître may perform the dual job without being enabled as a standalone copeiro.
+  maitreWaiterCopeiro:z.boolean().default(false),
   home:z.boolean(), fav:z.boolean(),
   work:z.enum(workProfiles), status:z.enum(statuses),
   phone:z.string().trim().max(40),
@@ -36,12 +38,18 @@ export const professionalSchema=z.object({
   ratings:z.tuple([rating,rating,rating,rating]),
   history:z.array(z.object({id:z.string().min(1).max(100),name:z.string().trim().min(1).max(200),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),role:z.enum(roles),status:z.enum(eventStatuses)})).max(1000),
 }).superRefine((p,ctx)=>{
+  if(p.maitreWaiterCopeiro&&p.primary!=="Maître")ctx.addIssue({code:"custom",path:["maitreWaiterCopeiro"],message:"Função complementar exclusiva do maître."});
   if(p.extra.some(r=>!storedExtras(p.primary).includes(r))||new Set(p.extra).size!==p.extra.length) ctx.addIssue({code:"custom",path:["extra"],message:"Funções complementares inválidas."});
 });
 export type Profile=z.infer<typeof professionalSchema>;
 export type Professional=Profile & {id:string;revision:number};
-export const emptyProfile=():Profile=>({name:"",primary:"Garçom",class:"?",extra:[],home:false,fav:false,work:"?",status:"?",phone:"",availability:[],notes:"",ratings:["?","?","?","?"],history:[]});
+export const emptyProfile=():Profile=>({name:"",primary:"Garçom",class:"?",extra:[],maitreWaiterCopeiro:false,home:false,fav:false,work:"?",status:"?",phone:"",availability:[],notes:"",ratings:["?","?","?","?"],history:[]});
+export const selectedComplementaryLabels=(r:Profile):string[]=>[
+  ...r.extra.map(extra=>complementaryLabel(r.primary,extra)),
+  ...(r.primary==="Maître"&&r.maitreWaiterCopeiro?["Garçom/Copeiro"]:[])
+];
 export const qualified=(r:Profile,role:string):boolean=>{
+  if(r.primary==="Maître"&&r.maitreWaiterCopeiro&&role==="Garçom/Copeiro")return true;
   const has=(value:string)=>r.primary===value||r.extra.some(e=>e===value);
   if(role==="Maître/Garçom"||combinedRoles.some(v=>v===role))return role.split("/").every(has);
   return has(role);
